@@ -73,7 +73,7 @@ static void runtimeError(const char* format, ...) {
 //< Closures runtime-error-function
     size_t instruction = frame->ip - function->chunk.code - 1;
     fprintf(stderr, "[line %d] in ", // [minus]
-            function->chunk.lines[instruction]);
+            getLine(&function->chunk, (int)instruction));
     if (function->name == NULL) {
       fprintf(stderr, "script\n");
     } else {
@@ -96,6 +96,9 @@ static void defineNative(const char* name, NativeFn function) {
 //< Calls and Functions define-native
 
 void initVM() {
+  vm.stackCapacity = 8;
+  vm.stack = ALLOCATE(Value, vm.stackCapacity);
+  vm.stackTop = vm.stack;
 //> call-reset-stack
   resetStack();
 //< call-reset-stack
@@ -133,6 +136,10 @@ void initVM() {
 }
 
 void freeVM() {
+  FREE_ARRAY(Value, vm.stack, vm.stackCapacity);
+  vm.stack = NULL;
+  vm.stackTop = NULL;
+  vm.stackCapacity = 0;
 //> Global Variables free-globals
   freeTable(&vm.globals);
 //< Global Variables free-globals
@@ -148,6 +155,13 @@ void freeVM() {
 }
 //> push
 void push(Value value) {
+  int count = (int)(vm.stackTop - vm.stack);
+  if (count >= vm.stackCapacity) {
+    int oldCapacity = vm.stackCapacity;
+    vm.stackCapacity = GROW_CAPACITY(oldCapacity);
+    vm.stack = GROW_ARRAY(Value, vm.stack, oldCapacity, vm.stackCapacity);
+    vm.stackTop = vm.stack + count;
+  }
   *vm.stackTop = value;
   vm.stackTop++;
 }
@@ -487,6 +501,13 @@ static InterpretResult run() {
 //< push-constant
         break;
       }
+      case OP_CONSTANT_LONG: {
+        uint32_t index = ((uint32_t)READ_BYTE() << 16);
+        index |= ((uint32_t)READ_BYTE() << 8);
+        index |= READ_BYTE();
+        push(frame->closure->function->chunk.constants.values[index]);
+        break;
+      }
 //< op-constant
 //> Types of Values interpret-literals
       case OP_NIL: push(NIL_VAL); break;
@@ -682,7 +703,7 @@ static InterpretResult run() {
           runtimeError("Operand must be a number.");
           return INTERPRET_RUNTIME_ERROR;
         }
-        push(NUMBER_VAL(-AS_NUMBER(pop())));
+        vm.stackTop[-1] = NUMBER_VAL(-AS_NUMBER(vm.stackTop[-1]));
         break;
 //< Types of Values op-negate
 //> Global Variables interpret-print

@@ -15,6 +15,8 @@ void initChunk(Chunk* chunk) {
   chunk->code = NULL;
 //> chunk-null-lines
   chunk->lines = NULL;
+  chunk->lineCount = 0;
+  chunk->lineCapacity = 0;
 //< chunk-null-lines
 //> chunk-init-constant-array
   initValueArray(&chunk->constants);
@@ -24,7 +26,7 @@ void initChunk(Chunk* chunk) {
 void freeChunk(Chunk* chunk) {
   FREE_ARRAY(uint8_t, chunk->code, chunk->capacity);
 //> chunk-free-lines
-  FREE_ARRAY(int, chunk->lines, chunk->capacity);
+  FREE_ARRAY(LineStart, chunk->lines, chunk->lineCapacity);
 //< chunk-free-lines
 //> chunk-free-constants
   freeValueArray(&chunk->constants);
@@ -44,19 +46,51 @@ void writeChunk(Chunk* chunk, uint8_t byte, int line) {
     chunk->capacity = GROW_CAPACITY(oldCapacity);
     chunk->code = GROW_ARRAY(uint8_t, chunk->code,
         oldCapacity, chunk->capacity);
-//> write-chunk-line
-    chunk->lines = GROW_ARRAY(int, chunk->lines,
-        oldCapacity, chunk->capacity);
-//< write-chunk-line
   }
 
   chunk->code[chunk->count] = byte;
-//> chunk-write-line
-  chunk->lines[chunk->count] = line;
-//< chunk-write-line
+
+  if (chunk->lineCount > 0 &&
+      chunk->lines[chunk->lineCount - 1].line == line) {
+    chunk->lines[chunk->lineCount - 1].count++;
+  } else {
+    if (chunk->lineCapacity < chunk->lineCount + 1) {
+      int oldCapacity = chunk->lineCapacity;
+      chunk->lineCapacity = GROW_CAPACITY(oldCapacity);
+      chunk->lines = GROW_ARRAY(LineStart, chunk->lines,
+          oldCapacity, chunk->lineCapacity);
+    }
+    chunk->lines[chunk->lineCount].line = line;
+    chunk->lines[chunk->lineCount].count = 1;
+    chunk->lineCount++;
+  }
   chunk->count++;
 }
 //< write-chunk
+void writeConstant(Chunk* chunk, Value value, int line) {
+  int index = addConstant(chunk, value);
+  if (index < 256) {
+    writeChunk(chunk, OP_CONSTANT, line);
+    writeChunk(chunk, (uint8_t)index, line);
+  } else {
+    writeChunk(chunk, OP_CONSTANT_LONG, line);
+    writeChunk(chunk, (index >> 16) & 0xff, line);
+    writeChunk(chunk, (index >> 8) & 0xff, line);
+    writeChunk(chunk, index & 0xff, line);
+  }
+}
+
+int getLine(Chunk* chunk, int offset) {
+  int current = 0;
+  for (int i = 0; i < chunk->lineCount; i++) {
+    current += chunk->lines[i].count;
+    if (offset < current) {
+      return chunk->lines[i].line;
+    }
+  }
+
+  return -1;
+}
 //> add-constant
 int addConstant(Chunk* chunk, Value value) {
 //> Garbage Collection add-constant-push

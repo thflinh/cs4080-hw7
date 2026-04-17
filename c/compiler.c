@@ -261,20 +261,9 @@ static void emitReturn() {
   emitByte(OP_RETURN);
 }
 //< Compiling Expressions emit-return
-//> Compiling Expressions make-constant
-static uint8_t makeConstant(Value value) {
-  int constant = addConstant(currentChunk(), value);
-  if (constant > UINT8_MAX) {
-    error("Too many constants in one chunk.");
-    return 0;
-  }
-
-  return (uint8_t)constant;
-}
-//< Compiling Expressions make-constant
 //> Compiling Expressions emit-constant
 static void emitConstant(Value value) {
-  emitBytes(OP_CONSTANT, makeConstant(value));
+  writeConstant(currentChunk(), value, parser.previous.line);
 }
 //< Compiling Expressions emit-constant
 //> Jumping Back and Forth patch-jump

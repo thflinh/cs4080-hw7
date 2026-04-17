@@ -11,6 +11,7 @@
 typedef enum {
 //> op-constant
   OP_CONSTANT,
+  OP_CONSTANT_LONG,
 //< op-constant
 //> Types of Values literal-ops
   OP_NIL,
@@ -105,13 +106,20 @@ typedef enum {
 //> chunk-struct
 
 typedef struct {
+  int line;
+  int count;
+} LineStart;
+
+typedef struct {
 //> count-and-capacity
   int count;
   int capacity;
 //< count-and-capacity
   uint8_t* code;
 //> chunk-lines
-  int* lines;
+  LineStart* lines;
+  int lineCount;
+  int lineCapacity;
 //< chunk-lines
 //> chunk-constants
   ValueArray constants;
@@ -131,6 +139,8 @@ void writeChunk(Chunk* chunk, uint8_t byte);
 //> write-chunk-with-line-h
 void writeChunk(Chunk* chunk, uint8_t byte, int line);
 //< write-chunk-with-line-h
+void writeConstant(Chunk* chunk, Value value, int line);
+int getLine(Chunk* chunk, int offset);
 //> add-constant-h
 int addConstant(Chunk* chunk, Value value);
 //< add-constant-h

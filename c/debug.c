@@ -28,6 +28,16 @@ static int constantInstruction(const char* name, Chunk* chunk,
 //< return-after-operand
 }
 //< constant-instruction
+static int constantLongInstruction(const char* name, Chunk* chunk,
+                                   int offset) {
+  uint32_t constant = (uint32_t)(chunk->code[offset + 1] << 16);
+  constant |= (uint32_t)(chunk->code[offset + 2] << 8);
+  constant |= chunk->code[offset + 3];
+  printf("%-16s %4d '", name, constant);
+  printValue(chunk->constants.values[constant]);
+  printf("'\n");
+  return offset + 4;
+}
 //> Methods and Initializers invoke-instruction
 static int invokeInstruction(const char* name, Chunk* chunk,
                                 int offset) {
@@ -68,10 +78,10 @@ int disassembleInstruction(Chunk* chunk, int offset) {
   printf("%04d ", offset);
 //> show-location
   if (offset > 0 &&
-      chunk->lines[offset] == chunk->lines[offset - 1]) {
+      getLine(chunk, offset) == getLine(chunk, offset - 1)) {
     printf("   | ");
   } else {
-    printf("%4d ", chunk->lines[offset]);
+    printf("%4d ", getLine(chunk, offset));
   }
 //< show-location
   
@@ -80,6 +90,8 @@ int disassembleInstruction(Chunk* chunk, int offset) {
 //> disassemble-constant
     case OP_CONSTANT:
       return constantInstruction("OP_CONSTANT", chunk, offset);
+    case OP_CONSTANT_LONG:
+      return constantLongInstruction("OP_CONSTANT_LONG", chunk, offset);
 //< disassemble-constant
 //> Types of Values disassemble-literals
     case OP_NIL:
